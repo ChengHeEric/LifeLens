@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/photo_provider.dart';
 import '../../widgets/photo_thumbnail.dart';
 import '../../widgets/stats_card.dart';
+import '../../../core/utils/location_utils.dart';
 
 class DayView extends ConsumerWidget {
   const DayView({super.key});
@@ -47,32 +48,29 @@ class DayView extends ConsumerWidget {
                     children: [
                       _buildTimeDistribution(context, morning, afternoon, evening),
                       const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: StatsCard(
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          children: [
+                            StatsCard(
                               title: 'Photos',
                               value: '${dayPhotos.length}',
                               icon: Icons.camera_alt,
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: StatsCard(
+                            const SizedBox(width: 8),
+                            StatsCard(
                               title: 'With GPS',
                               value: '$withLocation',
                               icon: Icons.location_on,
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: StatsCard(
+                            const SizedBox(width: 8),
+                            StatsCard(
                               title: 'Screenshots',
                               value: '${dayPhotos.where((p) => p.isScreenshot).length}',
                               icon: Icons.crop_original,
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 16),
                       Text('Timeline', style: Theme.of(context).textTheme.titleMedium),
@@ -97,7 +95,9 @@ class DayView extends ConsumerWidget {
                         title: Text(time,
                             style: const TextStyle(fontWeight: FontWeight.w600)),
                         subtitle: Text(
-                          photo.cameraModel ?? 'Unknown camera',
+                          photo.latitude != null
+                              ? locationLabel(photo.latitude!, photo.longitude!)
+                              : '${photo.dateTaken.hour.toString().padLeft(2, '0')}:${photo.dateTaken.minute.toString().padLeft(2, '0')}',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                         trailing: photo.latitude != null
@@ -171,13 +171,16 @@ class DayView extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _legendDot('Morning', const Color(0xFFFFB347)),
-                _legendDot('Afternoon', const Color(0xFF6C63FF)),
-                _legendDot('Evening', const Color(0xFF1A1A2E)),
-              ],
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _legendDot('Morning', const Color(0xFFFFB347)),
+                  _legendDot('Afternoon', const Color(0xFF6C63FF)),
+                  _legendDot('Evening', const Color(0xFF1A1A2E)),
+                ],
+              ),
             ),
           ],
         ),

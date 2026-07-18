@@ -1,7 +1,11 @@
 import 'dart:io';
 import 'dart:async';
+import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:photo_manager/photo_manager.dart';
+import 'package:exif/exif.dart';
 import '../models/photo_model.dart';
+// ignore_for_file: depend_on_referenced_packages
 
 abstract class PhotoService {
   Future<List<PhotoModel>> scanPhotos();
@@ -24,8 +28,18 @@ class PhotoServiceImpl implements PhotoService {
     final photos = <PhotoModel>[];
 
     try {
-      final result = await PhotoManager.requestPermissionExtend();
-      if (!result.isAuth) return photos;
+      var state = await PhotoManager.requestPermissionExtend(
+        requestOption: const PermissionRequestOption(
+          androidPermission: AndroidPermission(
+            type: RequestType.common,
+            mediaLocation: true,
+          ),
+        ),
+      );
+      if (!state.hasAccess) {
+        debugPrint('PhotoManager: permission denied');
+        return photos;
+      }
 
       final albums = await PhotoManager.getAssetPathList(
         type: RequestType.image,
@@ -34,58 +48,91 @@ class PhotoServiceImpl implements PhotoService {
         ),
       );
 
-      int totalProcessed = 0;
-      int totalCount = 0;
-      for (final a in albums) {
-        totalCount += await a.assetCountAsync;
-      }
-      for (final album in albums) {
+      final albumFutures = albums.map((album) async {
         final count = await album.assetCountAsync;
         final entities = await album.getAssetListRange(start: 0, end: count);
+        final batch = <PhotoModel>[];
         for (final entity in entities) {
           final file = await entity.file;
           if (file == null) continue;
-
-          final photo = await _extractPhotoData(entity, file);
-          if (photo != null) photos.add(photo);
-
-          totalProcessed++;
-          if (totalProcessed % 10 == 0 && totalCount > 0) {
-            _progressController.add(totalProcessed / totalCount);
-          }
+          final title = entity.title ?? '';
+          if (title.toLowerCase().contains('screenshot')) continue;
+          final cameraModel = await _readCameraModel(file);
+          double? exifLat;
+          double? exifLng;
+          try {
+            final raf = await file.open(mode: FileMode.read);
+            final header = await raf.read(65536);
+            await raf.close();
+            final exif = await readExifFromBytes(header);
+            final latRef = exif['GPS GPSLatitudeRef']?.printable ?? '';
+            final lonRef = exif['GPS GPSLongitudeRef']?.printable ?? '';
+            final latTag = exif['GPS GPSLatitude'];
+            final lonTag = exif['GPS GPSLongitude'];
+            if (latTag != null && lonTag != null) {
+              final latParts = _parseRatios(latTag.values);
+              final lonParts = _parseRatios(lonTag.values);
+              if (latParts != null && lonParts != null) {
+                exifLat = latParts[0] + latParts[1] / 60 + latParts[2] / 3600;
+                exifLng = lonParts[0] + lonParts[1] / 60 + lonParts[2] / 3600;
+                if (latRef == 'S') exifLat = -exifLat;
+                if (lonRef == 'W') exifLng = -exifLng;
+              }
+            }
+          } catch (_) {}
+          batch.add(PhotoModel(
+            id: entity.id,
+            localPath: file.path,
+            dateTaken: entity.createDateTime,
+            latitude: entity.latLng?.latitude ?? exifLat,
+            longitude: entity.latLng?.longitude ?? exifLng,
+            width: entity.width,
+            height: entity.height,
+            isScreenshot: false,
+            cameraModel: cameraModel,
+            mimeType: entity.mimeType,
+          ));
         }
+        return batch;
+      });
+      final results = await Future.wait(albumFutures);
+      for (final batch in results) {
+        photos.addAll(batch);
       }
-    } catch (_) {}
+      final withGps = photos.where((p) => p.latitude != null).length;
+      debugPrint('PhotoManager: ${photos.length} photos ($withGps with GPS)');
+    } catch (e, st) {
+      debugPrint('PhotoManager: error: $e');
+    }
 
     _cache.addAll(photos);
     _progressController.add(1.0);
     return photos;
   }
 
-  Future<PhotoModel?> _extractPhotoData(AssetEntity entity, File file) async {
+  List<double>? _parseRatios(IfdValues values) {
+    final ratios = values.toList();
+    if (ratios.length < 3) return null;
     try {
-      final stat = await file.stat();
-      final title = entity.title ?? '';
+      return ratios.map((r) {
+        if (r is Ratio) return r.numerator / r.denominator;
+        return (r as num).toDouble();
+      }).toList();
+    } catch (_) {
+      return null;
+    }
+  }
 
-      double? lat;
-      double? lng;
-      if (entity.latLng != null) {
-        lat = entity.latLng!.latitude;
-        lng = entity.latLng!.longitude;
-      }
-
-      return PhotoModel(
-        id: entity.id,
-        localPath: file.path,
-        dateTaken: entity.createDateTime,
-        latitude: lat,
-        longitude: lng,
-        width: entity.width,
-        height: entity.height,
-        isScreenshot: title.toLowerCase().contains('screenshot'),
-        fileSizeMB: stat.size / (1024 * 1024),
-        mimeType: entity.mimeType,
-      );
+  Future<String?> _readCameraModel(File file) async {
+    try {
+      final raf = await file.open(mode: FileMode.read);
+      final header = await raf.read(65536);
+      await raf.close();
+      final data = await readExifFromBytes(header);
+      final make = data['IFD0 Make']?.printable ?? '';
+      final model = data['IFD0 Model']?.printable ?? '';
+      if (model.isNotEmpty) return make.isNotEmpty ? '$make $model' : model;
+      return make.isNotEmpty ? make : null;
     } catch (_) {
       return null;
     }

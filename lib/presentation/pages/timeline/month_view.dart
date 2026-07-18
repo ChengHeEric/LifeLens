@@ -11,7 +11,18 @@ class MonthView extends ConsumerWidget {
     final selectedDate = ref.watch(selectedDateProvider);
     final photosAsync = ref.watch(photosProvider);
 
-    return photosAsync.when(
+    return GestureDetector(
+      onHorizontalDragEnd: (details) {
+        if (details.primaryVelocity == null) return;
+        if (details.primaryVelocity! < 0) {
+          ref.read(selectedDateProvider.notifier).state =
+              DateTime(selectedDate.year, selectedDate.month + 1, 1);
+        } else {
+          ref.read(selectedDateProvider.notifier).state =
+              DateTime(selectedDate.year, selectedDate.month - 1, 1);
+        }
+      },
+      child: photosAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(child: Text('Error: $e')),
       data: (allPhotos) {
@@ -43,7 +54,7 @@ class MonthView extends ConsumerWidget {
                     ref.read(selectedDateProvider.notifier).state =
                         DateTime(selectedDate.year, selectedDate.month, day);
                     ref.read(timelineViewModeProvider.notifier).state =
-                        TimelineViewMode.day;
+                        TimelineViewMode.week;
                   },
                 ),
               ),
@@ -66,12 +77,14 @@ class MonthView extends ConsumerWidget {
                         .toList();
                     return _DayCard(
                       day: d,
+                      month: selectedDate.month,
+                      year: selectedDate.year,
                       photos: dayPhotos,
                       onTap: () {
                         ref.read(selectedDateProvider.notifier).state =
                             DateTime(selectedDate.year, selectedDate.month, d);
                         ref.read(timelineViewModeProvider.notifier).state =
-                            TimelineViewMode.day;
+                            TimelineViewMode.week;
                       },
                     );
                   },
@@ -82,6 +95,7 @@ class MonthView extends ConsumerWidget {
           ),
         );
       },
+    ),
     );
   }
 }
@@ -142,7 +156,7 @@ class _CalendarHeatmap extends StatelessWidget {
               final opacity = maxCount > 0 ? (count / maxCount).clamp(0.0, 1.0) : 0.0;
 
               return GestureDetector(
-                onTap: () => onDayTap(day),
+                onTap: count > 0 ? () => onDayTap(day) : null,
                 child: Container(
                   decoration: BoxDecoration(
                     color: count > 0
@@ -173,11 +187,15 @@ class _CalendarHeatmap extends StatelessWidget {
 
 class _DayCard extends StatelessWidget {
   final int day;
+  final int month;
+  final int year;
   final List<dynamic> photos;
   final VoidCallback onTap;
 
   const _DayCard({
     required this.day,
+    required this.month,
+    required this.year,
     required this.photos,
     required this.onTap,
   });
@@ -186,7 +204,7 @@ class _DayCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final weekday = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-        [DateTime.now().weekday - 1];
+        [DateTime(year, month, day).weekday - 1];
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

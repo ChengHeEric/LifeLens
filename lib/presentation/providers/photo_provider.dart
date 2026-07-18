@@ -36,7 +36,9 @@ final selectedDateProvider = StateProvider<DateTime>((ref) => DateTime.now());
 
 final timelineViewModeProvider = StateProvider<TimelineViewMode>((ref) => TimelineViewMode.year);
 
-enum TimelineViewMode { year, month, day }
+enum TimelineViewMode { year, month, week, day }
+
+final selectedYearProvider = StateProvider<int?>((ref) => null);
 
 class PhotosNotifier extends StateNotifier<AsyncValue<List<PhotoModel>>> {
   final Ref _ref;

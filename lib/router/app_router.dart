@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../presentation/pages/home_page.dart';
 import '../presentation/pages/timeline/timeline_page.dart';
 import '../presentation/pages/analytics/analytics_page.dart';
+import '../presentation/pages/map/footprint_map_page.dart';
 import '../presentation/pages/stories/stories_page.dart';
 import '../presentation/pages/settings/settings_page.dart';
 
@@ -23,16 +24,23 @@ final appRouter = GoRouter(
           ),
         ),
         GoRoute(
-          path: '/analytics',
+          path: '/stories',
           pageBuilder: (context, state) => NoTransitionPage(
-            child: const AnalyticsPage(),
+            child: const StoriesPage(),
             key: state.pageKey,
           ),
         ),
         GoRoute(
-          path: '/stories',
+          path: '/map',
           pageBuilder: (context, state) => NoTransitionPage(
-            child: const StoriesPage(),
+            child: const FootprintMapPage(),
+            key: state.pageKey,
+          ),
+        ),
+        GoRoute(
+          path: '/analytics',
+          pageBuilder: (context, state) => NoTransitionPage(
+            child: const AnalyticsPage(),
             key: state.pageKey,
           ),
         ),

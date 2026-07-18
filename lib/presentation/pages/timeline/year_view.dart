@@ -72,8 +72,10 @@ class YearView extends ConsumerWidget {
                 photoCount: yearPhotos.length,
                 thumbnailPaths: yearPhotos.take(4).map((p) => p.localPath).toList(),
                 onTap: () {
+                  final months = yearPhotos.map((p) => p.dateTaken.month).toSet().toList()..sort();
+                  final targetMonth = months.isNotEmpty ? months.first : 1;
                   ref.read(selectedDateProvider.notifier).state =
-                      DateTime(year, 1, 1);
+                      DateTime(year, targetMonth, 1);
                   ref.read(timelineViewModeProvider.notifier).state =
                       TimelineViewMode.month;
                 },

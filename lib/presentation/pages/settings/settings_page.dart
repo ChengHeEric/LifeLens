@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/photo_provider.dart';
+import '../../providers/theme_provider.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -45,9 +46,10 @@ class SettingsPage extends ConsumerWidget {
                   secondary: const Icon(Icons.dark_mode),
                   title: const Text('Dark Mode'),
                   subtitle: const Text('Use dark theme'),
-                  value: theme.brightness == Brightness.dark,
-                  onChanged: (_) {
-                    // Theme switching would go here
+                  value: ref.watch(themeModeProvider) == ThemeMode.dark,
+                  onChanged: (value) {
+                    ref.read(themeModeProvider.notifier).state =
+                        value ? ThemeMode.dark : ThemeMode.light;
                   },
                 ),
               ],

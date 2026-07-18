@@ -1,16 +1,24 @@
-# lifelens
+# LifeLens
 
-A new Flutter project.
+Visualize your life timeline through photos with vivid analytics.
 
-## Getting Started
+## Features
 
-This project is a starting point for a Flutter application.
+- **Timeline** — Browse photos by year, month, week, or day with swipe navigation
+- **Footprint Map** — View photo locations on an interactive map with month/time filtering
+- **Stories** — Auto-clustered photo events by time and location proximity
+- **Analytics** — Heatmap, monthly trends, time distribution, camera stats, top locations
+- **Dark Mode** — Theme toggle in Settings
 
-A few resources to get you started if this is your first Flutter project:
+## Tech Stack
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+Flutter 3.44 | Dart 3.7 | Riverpod | GoRouter | fl_chart | flutter_map | photo_manager
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Building
+
+```bash
+flutter pub get
+flutter run
+```
+
+Minimum Android SDK: 21 (default Flutter)

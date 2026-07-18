@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/photo_provider.dart';
 import '../../widgets/stats_card.dart';
+import '../../../core/utils/location_utils.dart';
 import 'heatmap_widget.dart';
 import 'trend_chart.dart';
 import 'time_distribution_chart.dart';
@@ -31,22 +32,22 @@ class AnalyticsPage extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildOverviewCards(analytics),
+                  _buildOverviewCards(analytics, ref, context),
                   const SizedBox(height: 20),
                   Text('Year Heatmap', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 8),
-                  SizedBox(
-                    height: 160,
-                    child: HeatmapWidget(
-                      analytics: analytics,
-                    ),
+                  HeatmapWidget(
+                    analytics: analytics,
                   ),
                   const SizedBox(height: 20),
                   Text('Photo Trend', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 8),
                   SizedBox(
                     height: 220,
-                    child: TrendChart(analytics: analytics),
+                    child: TrendChart(
+                      analytics: analytics,
+                      selectedYear: ref.watch(selectedYearProvider),
+                    ),
                   ),
                   const SizedBox(height: 20),
                   Text('Time of Day', style: Theme.of(context).textTheme.titleMedium),
@@ -64,7 +65,26 @@ class AnalyticsPage extends ConsumerWidget {
     );
   }
 
-  Widget _buildOverviewCards(analytics) {
+  Widget _buildOverviewCards(analytics, WidgetRef ref, BuildContext context) {
+    final photosAsync = ref.watch(photosProvider);
+    final allPhotos = photosAsync.valueOrNull ?? [];
+
+    final cameras = <String, int>{};
+    final topLocations = <String, int>{};
+    int withLocation = 0;
+    for (final p in allPhotos) {
+      if (p.cameraModel != null && p.cameraModel!.isNotEmpty) {
+        cameras[p.cameraModel!] = (cameras[p.cameraModel!] ?? 0) + 1;
+      }
+      if (p.latitude != null && p.longitude != null) {
+        withLocation++;
+        final key = locationLabel(p.latitude!, p.longitude!);
+        topLocations[key] = (topLocations[key] ?? 0) + 1;
+      }
+    }
+    final topCamera = cameras.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final topPlace = topLocations.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+
     return Column(
       children: [
         Row(
@@ -120,12 +140,40 @@ class AnalyticsPage extends ConsumerWidget {
             Expanded(
               child: StatsCard(
                 title: 'With Location',
-                value: '${(analytics.locationRatio * 100).toStringAsFixed(0)}%',
+                value: withLocation > 0 ? '${(withLocation / allPhotos.length * 100).toStringAsFixed(0)}%' : '0%',
                 icon: Icons.map,
               ),
             ),
           ],
         ),
+        if (topCamera.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text('Top Cameras', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Card(
+            child: Column(
+              children: topCamera.take(3).map((e) => ListTile(
+                leading: const Icon(Icons.camera_alt),
+                title: Text(e.key),
+                trailing: Text('${e.value}', style: const TextStyle(fontWeight: FontWeight.bold)),
+              )).toList(),
+            ),
+          ),
+        ],
+        if (topPlace.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text('Top Locations', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Card(
+            child: Column(
+              children: topPlace.take(3).map((e) => ListTile(
+                leading: const Icon(Icons.location_on),
+                title: Text(e.key),
+                trailing: Text('${e.value} photos', style: const TextStyle(fontWeight: FontWeight.bold)),
+              )).toList(),
+            ),
+          ),
+        ],
       ],
     );
   }
